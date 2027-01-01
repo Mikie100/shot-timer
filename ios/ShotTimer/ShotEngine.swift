@@ -6,11 +6,11 @@ import Foundation
 /// clock (host time), relative to the moment the start beep is scheduled to play.
 final class ShotEngine {
     struct Config {
-        var thr: Float = 0.4        // trigger level, 0...1 of full scale
+        var thr: Float = 0.93       // trigger level, 0...1 of full scale
         var dead: Double = 0.06     // echo ignore window, seconds
         var lat: Double = 0         // latency fix, seconds subtracted from each shot
-        var tone: Double = 2500     // beep pitch, Hz
-        var blen: Double = 0.3      // beep length, seconds
+        var tone: Double = 2800     // beep pitch, Hz
+        var blen: Double = 0.5      // beep length, seconds
         var vol: Double = 1.0       // beep volume, 0...1 (1 = full scale)
         var warble = false          // alternate two pitches for a trill
 

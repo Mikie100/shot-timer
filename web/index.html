@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shot timer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shot Timer">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ff5a00">
 <meta name="claude:search" content="A range shot timer that gives a random start beep, listens through the microphone for shots and records each shot time and the split between shots. Includes drill presets such as the Bill Drill, El Presidente, Mozambique, FAST and 5x5 with par times and pass or fail against par. Keeps a history of strings in large tabular digits, like a competition shot timer or draw timer.">
 <style>
 @font-face{font-family:BC;src:url(fonts/barlowcond-600.woff2) format("woff2");font-weight:600;font-display:swap}
@@ -141,7 +148,7 @@ input[type=checkbox]{width:28px;min-height:28px;accent-color:var(--acc)}
   <label class="f">Free-shoot par beeps (s)<input type="text" id="s-par" placeholder="e.g. 1.5, 3" style="width:9em"><small>Seconds after the start beep, comma separated. Drills use their own par instead.</small></label>
   <label class="f">Stop at drill round count<input type="checkbox" id="s-atcount"><small>End the string as soon as the drill's last round is heard.</small></label>
   <h2>Shot detection</h2>
-  <label class="f">Sensitivity <b class="num" id="s-sens-v"></b><input type="range" id="s-sens" min="1" max="99"><small>Higher picks up quieter shots (dry fire, .22). Lower ignores neighbours on a busy line.</small></label>
+  <label class="f">Sensitivity <b class="num" id="s-sens-v"></b><input type="range" id="s-sens" min="1" max="99"><small>Starts at the lowest: only a shot loud enough to max out the mic counts, so neighbours on a busy line are mostly ignored. Raise it for dry fire, .22s or if your own shots are missed.</small></label>
   <label class="f">Echo ignore (ms)<input type="number" id="s-dead" min="10" max="500" step="5" inputmode="numeric"><small>After a shot, ignore sound for this long so echoes don't count as shots.</small></label>
   <label class="f">Latency fix (ms)<input type="number" id="s-lat" min="-200" max="200" step="1" inputmode="numeric"><small>Subtracted from every shot time if your phone reads consistently slow.</small></label>
   <label class="f">Auto stop (s)<input type="number" id="s-auto" min="0" max="120" step="1" inputmode="numeric"><small>Stop after this many seconds with no shot. 0 = only stop with the button.</small></label>
@@ -202,18 +209,22 @@ const DRILLS = [
     why: 'The split shows how fast you recover your sight picture.'}
 ];
 
-const DEF = {random: true, dmin: 2, dmax: 4, par: '', atcount: true, sens: 60, dead: 60, lat: 0, auto: 6, tone: 3200, blen: 350, vol: 100, style: 'steady', drill: null, dpar: {}, v: 2};
+const DEF = {random: true, dmin: 2, dmax: 4, par: '', atcount: true, sens: 1, dead: 60, lat: 0, auto: 6, tone: 2800, blen: 500, vol: 100, style: 'steady', drill: null, dpar: {}, v: 3};
 const S = Object.assign({}, DEF, load('st.settings', {}));
 if (!S.dpar || typeof S.dpar !== 'object') S.dpar = {};
 if ((S.v || 0) < 2) { // louder, longer beep defaults (v0.1.1); keep any values the user changed
   if (S.tone === 2500) S.tone = 3200; if (S.blen === 300) S.blen = 350; if (S.vol === 90) S.vol = 100;
   S.style = S.style || 'steady'; S.v = 2; save('st.settings', S);
 }
+if (S.v < 3) { // v0.1.2: lower, longer beep; least-sensitive mic by default (busy ranges)
+  if (S.tone === 3200 && S.style === 'steady') S.tone = 2800; if (S.blen === 350) S.blen = 500;
+  if (S.sens === 60 || S.sens === 62) S.sens = 1; S.v = 3; save('st.settings', S);
+}
 const TONES = [
-  {name: 'Classic', hz: 3200, style: 'steady', note: 'Sharp, like most range timers'},
+  {name: 'Classic', hz: 2800, style: 'steady', note: 'Sharp, like most range timers'},
   {name: 'High', hz: 4000, style: 'steady', note: 'Most piercing'},
   {name: 'Low', hz: 1800, style: 'steady', note: 'Carries best through earmuffs'},
-  {name: 'Warble', hz: 2800, style: 'warble', note: 'Two-tone trill, hard to miss'}
+  {name: 'Warble', hz: 2600, style: 'warble', note: 'Two-tone trill, hard to miss'}
 ];
 let H = load('st.history', []);
 if (!Array.isArray(H)) H = [];
@@ -227,7 +238,8 @@ let running = false, beepAt = 0, maskEnd = 0, shots = [], cur = null, pending = 
 
 const now = () => app || !ctx ? performance.now() / 1000 : ctx.currentTime;
 const fmt = t => t == null ? '–' : t.toFixed(2);
-const thrLevel = () => Math.max(0.02, 1 - S.sens / 100);
+// Sensitivity 1 = trigger at 93% of full scale (just under where a close gunshot clips the mic); 99 = 2%.
+const thrLevel = () => 0.93 - (0.91 * (Math.min(99, Math.max(1, S.sens)) - 1)) / 98;
 const drill = () => DRILLS.find(d => d.id === S.drill) || null;
 const drillPar = d => { const v = parseFloat(S.dpar[d.id]); return v > 0 ? v : d.par; };
 const freePars = () => String(S.par).split(/[,\s]+/).map(Number).filter(x => x > 0).sort((a, b) => a - b);
@@ -255,6 +267,9 @@ function note(t) { $('msg').textContent = t || ''; }
 // ---------- audio: browser engine ----------
 async function audio() {
   if (app) return;
+  // Safari 17+: 'playback' keeps the beep audible with the ringer switch off. With the mic on, Safari
+  // uses play-and-record itself, so the type is set back to auto before getUserMedia.
+  try { if (navigator.audioSession && !stream) navigator.audioSession.type = 'playback'; } catch {}
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
   if (ctx.state !== 'running') await ctx.resume();
 }
@@ -263,6 +278,7 @@ async function micOn() {
   if (app) { post({cmd: 'mic', on: true}); return; }
   await audio();
   if (stream) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch {}
   try {
     stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
   } catch (e) {
@@ -571,6 +587,9 @@ $('tones').addEventListener('click', e => {
   save('st.settings', S); renderTones(); $('test').click();
 });
 $('s-tone').addEventListener('input', () => { S.style = 'steady'; save('st.settings', S); renderTones(); });
+if (!app && location.protocol === 'https:' && window.top === window && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 showVals(); renderTones(); renderDrills(); render(); renderHist(); tick();
 }
 </script>
