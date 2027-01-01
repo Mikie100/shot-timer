@@ -54,5 +54,9 @@
   {
     "file": "14-tap-mode.png",
     "caption": "If microphone access is declined, the app says how to fix it and offers a big Tap = shot button."
+  },
+  {
+    "file": "15-privacy.png",
+    "caption": "Privacy policy, linked from Settings: no data collected, mic used on the phone only."
   }
 ]

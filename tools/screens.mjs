@@ -174,6 +174,14 @@ await sleep(900);
 await snap(p, '14-tap-mode', 'If microphone access is declined, the app says how to fix it and offers a big Tap = shot button.');
 await p.close();
 
+// 11. Privacy policy
+p = await open();
+await p.goto(page_url.replace('index.html', 'privacy.html'));
+await p.evaluate(chrome(false));
+await p.evaluate(() => { const c = document.createElement('style'); c.textContent = 'body{padding-top:59px!important}'; document.head.append(c); return document.fonts.ready; });
+await snap(p, '15-privacy', 'Privacy policy, linked from Settings: no data collected, mic used on the phone only.');
+await p.close();
+
 await browser.close();
 fs.writeFileSync(path.join(out, 'shots.json'), JSON.stringify(shots, null, 2));
 console.log('done', shots.length);

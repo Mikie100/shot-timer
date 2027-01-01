@@ -211,7 +211,9 @@ const DRILLS = [
 ];
 
 const DEF = {random: true, dmin: 2, dmax: 4, par: '', atcount: true, sens: 1, dead: 60, lat: 0, auto: 6, tone: 2800, blen: 500, vol: 100, style: 'steady', drill: null, dpar: {}, v: 3};
-const S = Object.assign({}, DEF, load('st.settings', {}));
+const SAVED = load('st.settings', {});
+const S = Object.assign({}, DEF, SAVED);
+S.v = (SAVED && SAVED.v) || 0; // saved version, not the default, so upgrades below run
 if (!S.dpar || typeof S.dpar !== 'object') S.dpar = {};
 if ((S.v || 0) < 2) { // louder, longer beep defaults (v0.1.1); keep any values the user changed
   if (S.tone === 2500) S.tone = 3200; if (S.blen === 300) S.blen = 350; if (S.vol === 90) S.vol = 100;
