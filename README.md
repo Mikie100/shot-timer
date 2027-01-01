@@ -50,6 +50,12 @@ iPhones only run signed apps. From Windows, Sideloadly or AltStore can sign the 
 install it. A free Apple ID's signature lasts 7 days (then re-sign). A paid developer account ($99/yr) lasts a year
 and allows TestFlight.
 
+## Privacy
+- Policy: `web/privacy.html`, live at https://mikie100.github.io/shot-timer/privacy.html (use this URL in App Store Connect).
+- App Store privacy label: **Data Not Collected**.
+- `ios/ShotTimer/PrivacyInfo.xcprivacy`: no tracking, no data collected; declares the system boot time API
+  (reason 35F9.1, measuring elapsed time) used by `ShotEngine` to time shots.
+
 ## Not yet done
 - Untested on a real iPhone: shot detection levels and beep loudness need tuning at the range.
 - History lives on the device only (no sync or backup yet).

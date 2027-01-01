@@ -15,6 +15,9 @@ targets:
     platform: iOS
     sources:
       - path: ShotTimer
+        excludes: ["PrivacyInfo.xcprivacy"]
+      - path: ShotTimer/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: ../web
         type: folder
         buildPhase: resources

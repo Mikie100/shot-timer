@@ -1,6 +1,6 @@
 // Offline cache for the web app (GitHub Pages). Bump VERSION whenever web/ changes.
-const VERSION = 'st-0.1.2';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+const VERSION = 'st-0.1.3';
+const FILES = ['./', 'index.html', 'privacy.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'fonts/barlow-400.woff2', 'fonts/barlow-600.woff2', 'fonts/barlowcond-600.woff2', 'fonts/barlowcond-700.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
