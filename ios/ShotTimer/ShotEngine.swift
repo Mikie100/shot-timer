@@ -11,7 +11,8 @@ final class ShotEngine {
         var lat: Double = 0         // latency fix, seconds subtracted from each shot
         var tone: Double = 2500     // beep pitch, Hz
         var blen: Double = 0.3      // beep length, seconds
-        var vol: Double = 0.9       // beep volume, 0...1
+        var vol: Double = 1.0       // beep volume, 0...1 (1 = full scale)
+        var warble = false          // alternate two pitches for a trill
 
         init() {}
         init(_ d: [String: Any]) {
@@ -22,6 +23,7 @@ final class ShotEngine {
             if let v = num("tone") { tone = max(100, min(8000, v)) }
             if let v = num("blen") { blen = max(0.05, min(2, v)) }
             if let v = num("vol") { vol = max(0, min(1, v)) }
+            if let st = d["style"] as? String { warble = st == "warble" }
         }
     }
 
@@ -43,6 +45,7 @@ final class ShotEngine {
     private var lastHit: Double = -1
     private var peak: Float = 0
     private var lastLevelSent: Double = 0   // audio thread only
+    private var volumeWatch: NSKeyValueObservation?
 
     init() {
         NotificationCenter.default.addObserver(self, selector: #selector(configurationChanged),
@@ -78,7 +81,7 @@ final class ShotEngine {
 
             self.player.stop()
             self.player.play()
-            self.schedule(at: beepAt, freq: c.tone, dur: c.blen, vol: c.vol)
+            self.schedule(at: beepAt, freq: c.tone, dur: c.blen, vol: c.vol, warble: c.warble)
             for p in pars where p > 0 {
                 self.schedule(at: beepAt + p, freq: c.tone * 0.8, dur: 0.2, vol: c.vol)
             }
@@ -102,7 +105,7 @@ final class ShotEngine {
     func testBeep(_ c: Config) {
         ensureStarted(wantMic: false) { [weak self] ok in
             guard let self = self, ok else { return }
-            self.schedule(at: Self.hostSeconds() + 0.05, freq: c.tone, dur: c.blen, vol: c.vol)
+            self.schedule(at: Self.hostSeconds() + 0.05, freq: c.tone, dur: c.blen, vol: c.vol, warble: c.warble)
         }
     }
 
@@ -133,13 +136,17 @@ final class ShotEngine {
         let session = AVAudioSession.sharedInstance()
         do {
             if mic {
-                // Measurement mode turns off the system's gain control and noise processing.
-                try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker])
+                // Default mode, not .measurement: measurement mode makes iPhones play much quieter through the
+                // speaker. Default mode has no voice processing, and gunshots clip the mic either way.
+                try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
             } else if !listening {
                 try session.setCategory(.playback, mode: .default, options: [])
             }
             try? session.setPreferredIOBufferDuration(0.005)
             try session.setActive(true)
+            engine.mainMixerNode.outputVolume = 1
+            player.volume = 1
+            watchVolume(session)
 
             if !attached {
                 engine.attach(player)
@@ -201,18 +208,30 @@ final class ShotEngine {
 
     // MARK: - Audio
 
-    private func schedule(at host: Double, freq: Double, dur: Double, vol: Double) {
+    /// Reports the phone's volume to the page so it can warn when it is low (apps cannot change it).
+    private func watchVolume(_ session: AVAudioSession) {
+        call("volume", [Double(session.outputVolume)])
+        if volumeWatch == nil {
+            volumeWatch = session.observe(\.outputVolume, options: [.new]) { [weak self] s, _ in
+                self?.call("volume", [Double(s.outputVolume)])
+            }
+        }
+    }
+
+    private func schedule(at host: Double, freq: Double, dur: Double, vol: Double, warble: Bool = false) {
         let fmt = player.outputFormat(forBus: 0)
         let rate = fmt.sampleRate > 0 ? fmt.sampleRate : 48000
         let frames = AVAudioFrameCount(rate * dur)
         guard frames > 0, let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: frames),
               let data = buf.floatChannelData else { return }
         buf.frameLength = frames
-        let count = Int(frames), ramp = max(1, Int(rate * 0.004)), amp = Float(vol * 0.9)
+        let count = Int(frames), ramp = max(1, Int(rate * 0.004)), amp = Float(min(1, vol))
+        let hop = max(1, Int(rate * 0.04))   // warble switches pitch every 40 ms
         for ch in 0..<Int(fmt.channelCount) {
             let out = data[ch]
             for i in 0..<count {
-                let phase = (Double(i) * freq / rate).truncatingRemainder(dividingBy: 1)
+                let f = warble && (i / hop) % 2 == 1 ? freq * 1.26 : freq
+                let phase = (Double(i) * f / rate).truncatingRemainder(dividingBy: 1)
                 var v: Float = phase < 0.5 ? amp : -amp
                 let edge = min(i, count - 1 - i)
                 if edge < ramp { v *= Float(edge) / Float(ramp) }

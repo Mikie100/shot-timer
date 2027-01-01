@@ -85,6 +85,10 @@ input[type=checkbox]{width:28px;min-height:28px;accent-color:var(--acc)}
 .hist .row button{min-height:40px;flex:0 1 auto}
 .tag{display:inline-block;border-radius:6px;padding:0 6px;font-size:13px;font-weight:600;color:#fff;background:#0f7a3a}.tag.bad{background:#c4161c}.tag.warn{background:#c44500}
 .note{font-size:13px;color:var(--mute)}
+.tones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tones button{display:flex;flex-direction:column;align-items:flex-start;padding:8px 12px;text-align:left;line-height:1.25}
+.tones button b{font:700 20px/1.1 var(--num)}.tones button span{font-size:13px;color:var(--mute)}
+.tones button.on{border:2px solid var(--acc)}.tones button.on b{color:var(--acc)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -107,6 +111,7 @@ input[type=checkbox]{width:28px;min-height:28px;accent-color:var(--acc)}
   <div class="meter" aria-hidden="true"><i id="lvl"></i><u id="thr"></u></div>
   <div class="meterlab"><span id="miclab">Mic off</span><span>Orange line = trigger level</span></div>
   <div class="msg" id="msg"></div>
+  <div class="msg" id="volmsg"></div>
   <button class="main-btn" id="go">Start</button>
   <button id="tap" hidden>Tap = shot</button>
   <div class="row"><button id="mic">Turn on mic</button><button id="again" hidden>Repeat string</button></div>
@@ -141,11 +146,12 @@ input[type=checkbox]{width:28px;min-height:28px;accent-color:var(--acc)}
   <label class="f">Latency fix (ms)<input type="number" id="s-lat" min="-200" max="200" step="1" inputmode="numeric"><small>Subtracted from every shot time if your phone reads consistently slow.</small></label>
   <label class="f">Auto stop (s)<input type="number" id="s-auto" min="0" max="120" step="1" inputmode="numeric"><small>Stop after this many seconds with no shot. 0 = only stop with the button.</small></label>
   <h2>Beep</h2>
+  <div class="tones" id="tones"></div>
   <label class="f">Pitch (Hz)<input type="number" id="s-tone" min="400" max="4000" step="50" inputmode="numeric"></label>
   <label class="f">Length (ms)<input type="number" id="s-blen" min="100" max="1000" step="10" inputmode="numeric"></label>
   <label class="f">Volume <b class="num" id="s-vol-v"></b><input type="range" id="s-vol" min="5" max="100"></label>
   <div class="row" style="margin:12px 0"><button id="test">Test beep</button></div>
-  <p class="note">Tip: turn the volume all the way up and keep the phone on the bench or in a shirt pocket. Expect a few milliseconds of difference from a dedicated timer.</p>
+  <p class="note">Tip: the beep plays at full strength, but the phone's own volume still applies, so turn it all the way up. iOS doesn't let apps change it. Keep the phone on the bench or in a shirt pocket. Expect a few milliseconds of difference from a dedicated timer.</p>
 </section>
 </main>
 
@@ -196,9 +202,19 @@ const DRILLS = [
     why: 'The split shows how fast you recover your sight picture.'}
 ];
 
-const DEF = {random: true, dmin: 2, dmax: 4, par: '', atcount: true, sens: 60, dead: 60, lat: 0, auto: 6, tone: 2500, blen: 300, vol: 90, drill: null, dpar: {}};
+const DEF = {random: true, dmin: 2, dmax: 4, par: '', atcount: true, sens: 60, dead: 60, lat: 0, auto: 6, tone: 3200, blen: 350, vol: 100, style: 'steady', drill: null, dpar: {}, v: 2};
 const S = Object.assign({}, DEF, load('st.settings', {}));
 if (!S.dpar || typeof S.dpar !== 'object') S.dpar = {};
+if ((S.v || 0) < 2) { // louder, longer beep defaults (v0.1.1); keep any values the user changed
+  if (S.tone === 2500) S.tone = 3200; if (S.blen === 300) S.blen = 350; if (S.vol === 90) S.vol = 100;
+  S.style = S.style || 'steady'; S.v = 2; save('st.settings', S);
+}
+const TONES = [
+  {name: 'Classic', hz: 3200, style: 'steady', note: 'Sharp, like most range timers'},
+  {name: 'High', hz: 4000, style: 'steady', note: 'Most piercing'},
+  {name: 'Low', hz: 1800, style: 'steady', note: 'Carries best through earmuffs'},
+  {name: 'Warble', hz: 2800, style: 'warble', note: 'Two-tone trill, hard to miss'}
+];
 let H = load('st.history', []);
 if (!Array.isArray(H)) H = [];
 
@@ -206,7 +222,7 @@ if (!Array.isArray(H)) H = [];
 const app = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timer);
 const post = m => { try { window.webkit.messageHandlers.timer.postMessage(m); } catch {} };
 
-let ctx, stream, proc, baseT = null, n = 0, level = 0, lastHit = -1, micLive = false;
+let phoneVol = null, ctx, stream, proc, baseT = null, n = 0, level = 0, lastHit = -1, micLive = false;
 let running = false, beepAt = 0, maskEnd = 0, shots = [], cur = null, pending = [], lock = null, tapMode = false, lastDelay = 0;
 
 const now = () => app || !ctx ? performance.now() / 1000 : ctx.currentTime;
@@ -291,8 +307,9 @@ function onAudio(e) {
 
 function beep(at, freq, dur) {
   const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = 'square'; o.frequency.value = freq;
-  const v = S.vol / 100 * 0.9;
+  o.type = 'square'; o.frequency.setValueAtTime(freq, at);
+  if (S.style === 'warble') for (let k = 1, x = 0.04; x < dur; k++, x += 0.04) o.frequency.setValueAtTime(k % 2 ? freq * 1.26 : freq, at + x);
+  const v = Math.min(1, S.vol / 100);
   g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.004);
   g.gain.setValueAtTime(v, at + dur - 0.01); g.gain.linearRampToValueAtTime(0, at + dur);
   o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at + dur + 0.02);
@@ -304,6 +321,7 @@ window.stNative = {
   shot(t) { shot(t); },
   level(x) { level = x; },
   beep() { beepAt = now(); queueRender(); },
+  volume(v) { phoneVol = v; render(); },
   mic(ok, msg) {
     micLive = !!ok;
     if (ok) { tapMode = false; note(''); }
@@ -314,7 +332,7 @@ window.stNative = {
 };
 
 function nativeCfg() {
-  return {thr: thrLevel(), dead: S.dead / 1000, lat: S.lat / 1000, tone: S.tone, blen: S.blen / 1000, vol: S.vol / 100};
+  return {thr: thrLevel(), dead: S.dead / 1000, lat: S.lat / 1000, tone: S.tone, blen: S.blen / 1000, vol: S.vol / 100, style: S.style};
 }
 
 // ---------- strings ----------
@@ -409,6 +427,7 @@ function render() {
   $('again').hidden = running || !lastDelay;
   $('mic').textContent = micLive ? 'Turn off mic' : 'Turn on mic';
   $('miclab').textContent = micLive ? 'Mic on' : (tapMode ? 'Tap mode' : 'Mic off');
+  $('volmsg').textContent = phoneVol != null && phoneVol < 0.75 ? `Phone volume is at ${Math.round(phoneVol * 100)}%. Turn it up with the side buttons for a loud beep.` : '';
   $('thr').style.left = (thrLevel() * 100) + '%';
   $('shots').innerHTML = shots.length
     ? '<li class="head"><span>#</span><span>Time</span><span>Split</span><span></span></li>' +
@@ -543,7 +562,16 @@ addEventListener('keydown', e => {
 });
 document.addEventListener('visibilitychange', () => { if (!app && document.visibilityState === 'visible' && running) navigator.wakeLock?.request('screen').then(l => lock = l, () => {}); });
 
-showVals(); renderDrills(); render(); renderHist(); tick();
+function renderTones() {
+  $('tones').innerHTML = TONES.map((t, i) => `<button data-tone="${i}" class="${S.tone === t.hz && S.style === t.style ? 'on' : ''}"><b>${t.name}</b><span>${t.note}</span></button>`).join('');
+}
+$('tones').addEventListener('click', e => {
+  const b = e.target.closest('[data-tone]'); if (!b) return;
+  const t = TONES[+b.dataset.tone]; S.tone = t.hz; S.style = t.style; $('s-tone').value = t.hz;
+  save('st.settings', S); renderTones(); $('test').click();
+});
+$('s-tone').addEventListener('input', () => { S.style = 'steady'; save('st.settings', S); renderTones(); });
+showVals(); renderTones(); renderDrills(); render(); renderHist(); tick();
 }
 </script>
 </body>
