@@ -1,16 +1,14 @@
 {
   "name": "tools",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
+  "description": "Screenshot and icon tools",
+  "scripts": {},
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "type": "commonjs",
   "dependencies": {
     "puppeteer-core": "^23.11.1"
-  }
+  },
+  "private": true
 }
