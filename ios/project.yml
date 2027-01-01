@@ -1,0 +1,32 @@
+# XcodeGen spec. Generate the Xcode project with:  cd ios && xcodegen generate
+name: ShotTimer
+options:
+  bundleIdPrefix: com.rangetimer
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  ShotTimer:
+    type: application
+    platform: iOS
+    sources:
+      - path: ShotTimer
+      - path: ../web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rangetimer.shottimer
+        PRODUCT_NAME: ShotTimer
+        INFOPLIST_FILE: ShotTimer/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        # Set your Apple team ID here (or in Xcode > Signing & Capabilities) to run on a phone from Xcode.
+        DEVELOPMENT_TEAM: ""
+    scheme: {}

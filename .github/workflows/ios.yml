@@ -1,0 +1,49 @@
+name: iOS build
+
+# Manual only, so pushes never spend macOS minutes. Run it from the Actions tab.
+on:
+  workflow_dispatch:
+
+jobs:
+  # Cheap Linux job first: catches syntax errors before the (10x-billed) macOS job starts.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift syntax
+        run: swiftc -parse ios/ShotTimer/*.swift
+      - name: Page script syntax
+        run: |
+          node -e "const h=require('fs').readFileSync('web/index.html','utf8');const m=[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]).join('\n');new Function(m);console.log('ok')"
+
+  build:
+    needs: check
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build for iPhone (unsigned)
+        working-directory: ios
+        run: |
+          xcodebuild -project ShotTimer.xcodeproj -scheme ShotTimer -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 40
+          test -d build/Build/Products/Release-iphoneos/ShotTimer.app
+      - name: Package unsigned IPA
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ShotTimer.app Payload/
+          zip -qry ShotTimer-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShotTimer-unsigned-ipa
+          path: ios/ShotTimer-unsigned.ipa
+          retention-days: 14

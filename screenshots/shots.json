@@ -1,0 +1,58 @@
+[
+  {
+    "file": "01-timer-ready.png",
+    "caption": "Timer, ready. Free shoot mode with the mic on and the live level meter."
+  },
+  {
+    "file": "02-drills.png",
+    "caption": "Drills tab: each preset lists rounds, par, distance, start position, target and what it trains."
+  },
+  {
+    "file": "03-drills-more.png",
+    "caption": "More drills further down. Each has its own editable par."
+  },
+  {
+    "file": "04-bill-ready.png",
+    "caption": "Bill Drill loaded on the timer: 6 rounds, par 2.00, 7 yd."
+  },
+  {
+    "file": "05-standby.png",
+    "caption": "Start pressed: standby during the random delay, before the beep."
+  },
+  {
+    "file": "06-live.png",
+    "caption": "Listening: shots come in live with the shot count against the drill."
+  },
+  {
+    "file": "07-bill-result.png",
+    "caption": "String done: stops on the 6th round. Pass, 0.09 under par. Fastest split in green; tap × to delete a false shot."
+  },
+  {
+    "file": "08-elpres-result.png",
+    "caption": "El Presidente, 12 rounds: 0.50 over par. The long split is the reload."
+  },
+  {
+    "file": "09-mozambique-result.png",
+    "caption": "Mozambique: two to the body, one to the head."
+  },
+  {
+    "file": "10-history.png",
+    "caption": "History: every string with pass/over tags, first shot, total and splits. Copy as CSV for a spreadsheet."
+  },
+  {
+    "file": "11-settings.png",
+    "caption": "Settings: start delay, par beeps, stop at round count."
+  },
+  {
+    "file": "12-settings-more.png",
+    "caption": "Settings: sensitivity, echo ignore, latency fix, auto stop, beep pitch and volume."
+  },
+  {
+    "file": "13-dark-fast.png",
+    "caption": "Dark mode (follows the phone). F.A.S.T. under its 5.00 par."
+  },
+  {
+    "file": "14-tap-mode.png",
+    "caption": "If microphone access is declined, the app says how to fix it and offers a big Tap = shot button."
+  }
+]
