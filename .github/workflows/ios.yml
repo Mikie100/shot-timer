@@ -4,6 +4,10 @@ name: iOS build
 on:
   workflow_dispatch:
 
+# Read-only token; the build needs nothing else.
+permissions:
+  contents: read
+
 jobs:
   # Cheap Linux job first: catches syntax errors before the (10x-billed) macOS job starts.
   check:

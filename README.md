@@ -54,3 +54,6 @@ and allows TestFlight.
 - Untested on a real iPhone: shot detection levels and beep loudness need tuning at the range.
 - History lives on the device only (no sync or backup yet).
 - Bundle id `com.rangetimer.shottimer` is a placeholder; change it in `ios/project.yml`.
+
+## License
+All rights reserved; see `LICENSE`. The source is public to read, not to reuse. Fonts are under the SIL OFL.
